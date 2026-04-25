@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useEmergencyStore } from '@/stores/emergencyStore';
+import { useDemoStore } from '@/stores/demoStore';
 import { LoadingState, BackendUnavailable } from '@/components/ErrorBoundary';
 import { RouteMapLayer } from '@/components/RouteMapLayer';
 import { GreenCorridorIndicator } from '@/components/GreenCorridorIndicator';
@@ -15,8 +16,15 @@ export default function MapPage() {
     greenCorridorActive, greenCorridorVehicleId, greenCorridorSignals,
     loading, connected,
   } = useEmergencyStore();
+  const { enabled: demoEnabled, activeSimulations } = useDemoStore();
 
   const [showRoutes, setShowRoutes] = useState(true);
+
+  // IDs of vehicles currently being simulated (to avoid double markers)
+  const simulatedVehicleIds = useMemo(() => {
+    if (!demoEnabled) return new Set<string>();
+    return new Set(Object.values(activeSimulations).map((s) => s.vehicleId));
+  }, [demoEnabled, activeSimulations]);
 
   // Build incident markers
   const incidentMarkers = useMemo(() => [
@@ -37,24 +45,24 @@ export default function MapPage() {
     })),
   ], [accidents, fireIncidents, sosEvents]);
 
-  // Build vehicle markers
+  // Build vehicle markers — exclude vehicles that are actively simulated
   const vehicleMarkers = useMemo(() => [
-    ...ambulances.map((a) => ({
+    ...ambulances.filter((a) => !simulatedVehicleIds.has(a.id)).map((a) => ({
       id: a.id, lat: a.latitude, lng: a.longitude,
       type: 'ambulance' as const, vehicleNo: a.vehicleNo,
       status: a.status, label: a.vehicleNo,
     })),
-    ...fireBrigades.map((f) => ({
+    ...fireBrigades.filter((f) => !simulatedVehicleIds.has(f.id)).map((f) => ({
       id: f.id, lat: f.latitude, lng: f.longitude,
       type: 'fire_brigade' as const, vehicleNo: f.vehicleNo,
       status: f.status, label: f.vehicleNo,
     })),
-    ...policeUnits.map((p) => ({
+    ...policeUnits.filter((p) => !simulatedVehicleIds.has(p.id)).map((p) => ({
       id: p.id, lat: p.latitude, lng: p.longitude,
       type: 'police' as const, vehicleNo: p.vehicleNo,
       status: p.status, label: p.vehicleNo,
     })),
-  ], [ambulances, fireBrigades, policeUnits]);
+  ], [ambulances, fireBrigades, policeUnits, simulatedVehicleIds]);
 
   // Build hospital markers
   const hospitalMarkers = useMemo(() =>

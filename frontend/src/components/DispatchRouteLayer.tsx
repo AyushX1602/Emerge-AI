@@ -147,6 +147,7 @@ function MapContent({
   vehicleType,
   incident,
   hospital,
+  hideVehicleMarker,
 }: {
   vehicleRouteLatLngs: [number, number][] | null;
   hospitalRouteLatLngs: [number, number][] | null;
@@ -157,6 +158,7 @@ function MapContent({
   vehicleType: string;
   incident: { latitude: number; longitude: number };
   hospital: { name?: string; beds?: number; latitude: number; longitude: number };
+  hideVehicleMarker?: boolean;
 }) {
   const fitPoints = useMemo<[number, number][]>(() => {
     const pts: [number, number][] = [];
@@ -197,8 +199,8 @@ function MapContent({
         />
       )}
 
-      {/* Vehicle marker */}
-      {isValidLatLng(currentVehiclePos[0], currentVehiclePos[1]) && (
+      {/* Vehicle marker — hidden when SimulatedVehicleTracker renders the animated one */}
+      {!hideVehicleMarker && isValidLatLng(currentVehiclePos[0], currentVehiclePos[1]) && (
         <Marker position={currentVehiclePos} icon={getVehicleIcon(vehicleType)}>
           <Popup>
             <strong>{vehicleType}</strong><br />
@@ -252,6 +254,7 @@ export default function DispatchRouteLayer({
   const [error, setError] = useState<string | null>(null);
   const routeFetchTimeout = useRef<ReturnType<typeof setTimeout>>();
   const lastRouteFetch = useRef(0);
+  const demoEnabled = useDemoStore((s) => s.enabled);
 
   // Fetch dual routes
   const fetchRoutes = useCallback(async () => {
@@ -396,6 +399,7 @@ export default function DispatchRouteLayer({
             vehicleType={vehicleType}
             incident={incident}
             hospital={hospital}
+            hideVehicleMarker={demoEnabled}
           />
           {/* Demo simulation overlays */}
           <SimulatedVehicleTracker showTrail showEta />
