@@ -85,16 +85,16 @@ function polylineDistanceKm(coords) {
 function subsampleCoords(coords, durationSec, intervalMs) {
   if (!coords.length) return [];
   const steps = Math.max(1, Math.round((durationSec * 1000) / intervalMs));
-  if (coords.length <= steps) return coords;
+  if (coords.length <= steps) return coords.filter(c => Array.isArray(c) && c.length >= 2);
   const out = [];
   for (let i = 0; i < steps; i++) {
     const idx = Math.round((i / (steps - 1)) * (coords.length - 1));
-    out.push(coords[idx]);
+    if (coords[idx]) out.push(coords[idx]);
   }
   // always include the last point
   const last = coords[coords.length - 1];
-  if (out[out.length - 1] !== last) out.push(last);
-  return out;
+  if (last && out[out.length - 1] !== last) out.push(last);
+  return out.filter(c => Array.isArray(c) && c.length >= 2);
 }
 
 // ── public API ──────────────────────────────────────────────────────────────
@@ -219,16 +219,28 @@ async function startSimulation(dispatchId, options = {}) {
       try {
         const vRoute = await getRoute({ fromLat: vehicleLat, fromLng: vehicleLng, toLat: incidentLat, toLng: incidentLng });
         if (vRoute.geometry) {
-          routeCoords = extractCoords(vRoute.geometry);
-          durationSec = vRoute.durationSec;
-          // Persist for future use
-          await prisma.dispatch.update({ where: { id: dispatchId }, data: {
-            routeGeometry: vRoute.geometry, routeDistanceKm: vRoute.distanceKm,
-            routeDurationSec: vRoute.durationSec, routeProvider: vRoute.provider,
-          }}).catch(() => {});
+          const coords = extractCoords(vRoute.geometry);
+          const routeKm = polylineDistanceKm(coords);
+          if (routeKm <= 50) {
+            routeCoords = coords;
+            durationSec = vRoute.durationSec;
+            await prisma.dispatch.update({ where: { id: dispatchId }, data: {
+              routeGeometry: vRoute.geometry, routeDistanceKm: vRoute.distanceKm,
+              routeDurationSec: vRoute.durationSec, routeProvider: vRoute.provider,
+            }}).catch(() => {});
+          } else {
+            console.warn(`[DemoSim] OSRM route too long (${routeKm.toFixed(1)} km) — using straight-line fallback`);
+          }
         }
       } catch (e) {
         console.warn(`[DemoSim] On-the-fly vehicle→incident route failed:`, e.message);
+      }
+      // Straight-line fallback
+      if (routeCoords.length === 0) {
+        routeCoords = straightLineCoords(vehicleLat, vehicleLng, incidentLat, incidentLng, 40);
+        const directKm = haversineKm(vehicleLat, vehicleLng, incidentLat, incidentLng);
+        durationSec = Math.round((directKm / 40) * 3600);
+        console.log(`[DemoSim] Using straight-line route: ${directKm.toFixed(2)} km`);
       }
     }
 
@@ -237,16 +249,28 @@ async function startSimulation(dispatchId, options = {}) {
       try {
         const hRoute = await getRoute({ fromLat: incidentLat, fromLng: incidentLng, toLat: hospLat, toLng: hospLng });
         if (hRoute.geometry) {
-          hospitalRouteCoords = extractCoords(hRoute.geometry);
-          hospitalDurationSec = hRoute.durationSec;
-          // Persist for future use
-          await prisma.dispatch.update({ where: { id: dispatchId }, data: {
-            hospitalRouteGeometry: hRoute.geometry, hospitalRouteDistanceKm: hRoute.distanceKm,
-            hospitalRouteDurationSec: hRoute.durationSec, hospitalRouteProvider: hRoute.provider,
-          }}).catch(() => {});
+          const coords = extractCoords(hRoute.geometry);
+          const routeKm = polylineDistanceKm(coords);
+          if (routeKm <= 50) {
+            hospitalRouteCoords = coords;
+            hospitalDurationSec = hRoute.durationSec;
+            await prisma.dispatch.update({ where: { id: dispatchId }, data: {
+              hospitalRouteGeometry: hRoute.geometry, hospitalRouteDistanceKm: hRoute.distanceKm,
+              hospitalRouteDurationSec: hRoute.durationSec, hospitalRouteProvider: hRoute.provider,
+            }}).catch(() => {});
+          } else {
+            console.warn(`[DemoSim] OSRM hospital route too long (${routeKm.toFixed(1)} km) — using straight-line fallback`);
+          }
         }
       } catch (e) {
         console.warn(`[DemoSim] On-the-fly incident→hospital route failed:`, e.message);
+      }
+      // Straight-line fallback
+      if (hospitalRouteCoords.length === 0) {
+        hospitalRouteCoords = straightLineCoords(incidentLat, incidentLng, hospLat, hospLng, 40);
+        const directKm = haversineKm(incidentLat, incidentLng, hospLat, hospLng);
+        hospitalDurationSec = Math.round((directKm / 40) * 3600);
+        console.log(`[DemoSim] Using straight-line hospital route: ${directKm.toFixed(2)} km`);
       }
     }
   }
@@ -414,8 +438,9 @@ async function tickSimulation(ctx) {
     }
 
     const coord = ctx.routeCoords[ctx.currentIndex];
-    await emitLocationUpdate(ctx, coord[1], coord[0]); // [lng, lat] → (lat, lng)
     ctx.currentIndex++;
+    if (!coord || !Array.isArray(coord) || coord.length < 2) return;
+    await emitLocationUpdate(ctx, coord[1], coord[0]); // [lng, lat] → (lat, lng)
 
     // Update ETA
     const remaining = ctx.routeCoords.length - ctx.currentIndex;
@@ -428,8 +453,9 @@ async function tickSimulation(ctx) {
     }
 
     const coord = ctx.hospitalRouteCoords[ctx.currentIndex];
-    await emitLocationUpdate(ctx, coord[1], coord[0]);
     ctx.currentIndex++;
+    if (!coord || !Array.isArray(coord) || coord.length < 2) return;
+    await emitLocationUpdate(ctx, coord[1], coord[0]);
 
     const remaining = ctx.hospitalRouteCoords.length - ctx.currentIndex;
     ctx.etaSeconds = Math.round((remaining * ctx.speedMs) / 1000);

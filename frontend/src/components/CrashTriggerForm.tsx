@@ -53,8 +53,8 @@ export function CrashTriggerForm({ onCrashTriggered }: CrashTriggerFormProps) {
     if (!navigator.geolocation) {
       setGpsError('Geolocation not supported');
       // Fallback to Pune
-      setLatitude(18.5204);
-      setLongitude(73.8567);
+      setLatitude(20.9042);
+      setLongitude(74.7749);
       return;
     }
     setGpsLoading(true);
@@ -68,8 +68,8 @@ export function CrashTriggerForm({ onCrashTriggered }: CrashTriggerFormProps) {
       (err) => {
         setGpsError(err.message);
         // Fallback
-        setLatitude(18.5204 + (Math.random() - 0.5) * 0.04);
-        setLongitude(73.8567 + (Math.random() - 0.5) * 0.04);
+        setLatitude(20.9042 + (Math.random() - 0.5) * 0.04);
+        setLongitude(74.7749 + (Math.random() - 0.5) * 0.04);
         setGpsLoading(false);
       },
       { enableHighAccuracy: true, timeout: 5000 }
@@ -114,8 +114,8 @@ export function CrashTriggerForm({ onCrashTriggered }: CrashTriggerFormProps) {
     try {
       const result = await vehicleCrashApi.trigger({
         vehicleId: vehicleId.trim(),
-        latitude: latitude ?? 18.5204,
-        longitude: longitude ?? 73.8567,
+        latitude: latitude ?? 20.9042,
+        longitude: longitude ?? 74.7749,
         severity,
         airbagDeployed,
         timestamp: new Date().toISOString(),

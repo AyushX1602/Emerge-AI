@@ -39,6 +39,7 @@ function AppInit() {
   const initSocket = useEmergencyStore((s) => s.initSocket);
   const fetchAll = useEmergencyStore((s) => s.fetchAll);
   const checkAuth = useAuthStore((s) => s.checkAuth);
+  const login = useAuthStore((s) => s.login);
   const joinVehicleRoom = useAuthStore((s) => s.joinVehicleRoom);
   const initDemoSocket = useDemoStore((s) => s.initDemoSocket);
   const fetchDemoStatus = useDemoStore((s) => s.fetchStatus);
@@ -48,16 +49,17 @@ function AppInit() {
 
   useEffect(() => {
     initSocket();
-    // Authenticate first so fetchAll sends the JWT token,
-    // allowing the backend to scope dispatches by vehicleId
-    checkAuth().then(() => {
+    checkAuth().then(async () => {
+      // Auto-login as ADMIN-001 if no valid session exists
+      if (!useAuthStore.getState().isAuthenticated) {
+        await login('ADMIN-001', 'emerge123');
+      }
       joinVehicleRoom();
       fetchAll();
-      // Initialize demo simulation socket listeners and sync status
       initDemoSocket();
       fetchDemoStatus();
     });
-  }, [initSocket, fetchAll, checkAuth, joinVehicleRoom, initDemoSocket, fetchDemoStatus]);
+  }, [initSocket, fetchAll, checkAuth, login, joinVehicleRoom, initDemoSocket, fetchDemoStatus]);
 
   return null;
 }

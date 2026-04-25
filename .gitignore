@@ -58,23 +58,41 @@ backend/uploads/*
 tmp/
 temp/
 
+# ML datasets
 model/data/dataset/
 model/data/raw/
 model/data/auto_label/
 
+# Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.Python
 
-# Models
+# Python virtual environment
+model/venv/
+venv/
+.venv/
+env/
+
+# ML Model weights (large binary files)
 *.pt
 *.tflite
+*.h5
+*.pth
+*.onnx
+*.pb
+model/models/
+
+# Zip archives
+*.zip
 
 # Videos
 *.mp4
 *.avi
+*.mov
+*.mkv
 
-# Ignore ML model files
-model/models/
-*.h5
-*.pth
-*.tflite
+# Accident snapshots / captured frames
+model/accidents/

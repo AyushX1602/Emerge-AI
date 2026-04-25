@@ -25,7 +25,7 @@ interface ReusableMapProps {
 
 export function ReusableMap({
   markers = [],
-  center = [34.0522, -118.2437],
+  center = [20.9042, 74.7749],
   zoom = 14,
   className,
   height = '400px',

@@ -11,9 +11,9 @@ from accident_logic import is_accident
 SCRIPT_DIR = Path(__file__).parent
 PROJECT_ROOT = SCRIPT_DIR.parent
 
-VIDEO_SOURCE = "video.mp4"
+VIDEO_SOURCE = str(PROJECT_ROOT / "video.mp4")
 MODEL_PATH = str(PROJECT_ROOT / "yolov8s.pt")
-CNN_MODEL_PATH = str(PROJECT_ROOT / "models" / "accident_detection_model.pth")
+CNN_MODEL_PATH = str(PROJECT_ROOT / "models" / "tf_lite_model.tflite")
 
 FPS = 10
 POST_EVENT_SECONDS = 5
@@ -32,14 +32,14 @@ AccidentDecisionFusion = None
 
 if ENABLE_CNN_VERIFICATION:
     try:
-        from cnn_verifier_pytorch import CNNAccidentVerifier, AccidentDecisionFusion
+        from cnn_verifier import CNNAccidentVerifier, AccidentDecisionFusion
         cnn_verifier = CNNAccidentVerifier(
             model_path=CNN_MODEL_PATH,
-            input_size=None,  # Auto-detect (250x250 current, 640x640 recommended for better accuracy)
+            input_size=None,  # Auto-detect from model
             confidence_threshold=CNN_CONFIDENCE_THRESHOLD,
             num_verification_frames=5
         )
-        print("✅ CNN Verification: ENABLED (PyTorch)")
+        print("✅ CNN Verification: ENABLED (TFLite)")
     except ImportError as e:
         print(f"⚠️ CNN Verifier not available: {e}")
         print("   Falling back to YOLO-only mode")
@@ -90,7 +90,11 @@ def get_stopped_time(track_id, speed):
 while True:
     ret, frame = cap.read()
     if not ret:
-        break
+        # Loop the video: restart from beginning
+        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        ret, frame = cap.read()
+        if not ret:
+            break
 
     add_frame(frame)
 

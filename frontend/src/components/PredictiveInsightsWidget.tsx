@@ -81,7 +81,7 @@ export function PredictiveInsightsWidget({ className }: PredictiveInsightsWidget
   useEffect(() => {
     if (!mapRef.current || mapInstance.current) return;
     const map = L.map(mapRef.current, {
-      center: [18.5204, 73.8567], // Pune default
+      center: [20.9042, 74.7749], // Dhule default
       zoom: 13,
       zoomControl: true,
     });
